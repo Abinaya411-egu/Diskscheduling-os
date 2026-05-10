@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Disk Scheduling Simulator - OS Project</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: #0a0f1f;
+    color: white;
+    margin: 0;
+    padding: 0;
+}
+
+header {
+    background: #111827;
+    padding: 15px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.container {
+    display: flex;
+    gap: 20px;
+    padding: 20px;
+}
+
+.panel {
+    width: 50%;
+    background: #1f2937;
+    padding: 20px;
+    border-radius: 10px;
+}
+
+input, select {
+    width: 95%;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 6px;
+    border: none;
+}
+
+button {
+    padding: 10px 20px;
+    background: #3b82f6;
+    border: none;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 6px;
+}
+
+button:hover {
+    background: #2563eb;
+}
+
+canvas {
+    background: #0f172a;
+    margin-top: 15px;
+    border-radius: 10px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td {
+    border: 1px solid #374151;
+    padding: 8px;
+    text-align: center;
+}
+
+th {
+    background: #111827;
+}
+
+.result {
+    margin-top: 10px;
+    font-size: 18px;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<header>Disk Scheduling Simulator (FCFS / SSTF / SCAN / C-SCAN)</header>
+
+<div class="container">
+
+<div class="panel">
+
+<h3>Input</h3>
+
+<input id="req" placeholder="Requests (e.g. 82,170,43,140,24,16,190)">
+<input id="head" placeholder="Initial Head Position">
+
+<select id="algo">
+    <option>FCFS</option>
+    <option>SSTF</option>
+    <option>SCAN</option>
+    <option>C-SCAN</option>
+</select>
+
+<button onclick="run()">Run</button>
+
+<canvas id="canvas" width="400" height="300"></canvas>
+
+</div>
+
+<div class="panel">
+
+<h3>Output</h3>
+
+<div class="result" id="total"></div>
+
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>From</th>
+<th>To</th>
+<th>Distance</th>
+</tr>
+</thead>
+<tbody id="table"></tbody>
+</table>
+
+</div>
+
+</div>
+
+<script>
+
+function parseInput() {
+    return document.getElementById("req").value
+        .split(",")
+        .map(x => parseInt(x.trim()))
+        .filter(x => !isNaN(x));
+}
+
+function run() {
+
+    let req = parseInput();
+    let head = parseInt(document.getElementById("head").value);
+    let algo = document.getElementById("algo").value;
+
+    let order = [];
+
+    if (algo === "FCFS") {
+        order = [...req];
+    }
+
+    else if (algo === "SSTF") {
+        let temp = [...req];
+        let current = head;
+
+        while (temp.length > 0) {
+            let minIndex = 0;
+            let minDist = Math.abs(temp[0] - current);
+
+            for (let i = 1; i < temp.length; i++) {
+                let dist = Math.abs(temp[i] - current);
+                if (dist < minDist) {
+                    minDist = dist;
+                    minIndex = i;
+                }
+            }
+
+            current = temp[minIndex];
+            order.push(current);
+            temp.splice(minIndex, 1);
+        }
+    }
+
+    else if (algo === "SCAN") {
+        let diskSize = 200;
+        req.sort((a,b)=>a-b);
+
+        let left = req.filter(x => x < head);
+        let right = req.filter(x => x >= head);
+
+        order = right.concat([diskSize], left.reverse());
+    }
+
+    else if (algo === "C-SCAN") {
+        let diskSize = 200;
+        req.sort((a,b)=>a-b);
+
+        let left = req.filter(x => x < head);
+        let right = req.filter(x => x >= head);
+
+        order = right.concat([diskSize, 0], left);
+    }
+
+    showTable(head, order);
+    draw(head, order);
+}
+
+function showTable(head, order) {
+
+    let table = document.getElementById("table");
+    let totalDiv = document.getElementById("total");
+
+    table.innerHTML = "";
+
+    let current = head;
+    let total = 0;
+
+    order.forEach((val, i) => {
+
+        let dist = Math.abs(current - val);
+        total += dist;
+
+        table.innerHTML += `
+        <tr>
+            <td>${i+1}</td>
+            <td>${current}</td>
+            <td>${val}</td>
+            <td>${dist}</td>
+        </tr>`;
+
+        current = val;
+    });
+
+    totalDiv.innerHTML = "Total Head Movement: " + total;
+}
+
+function draw(head, order) {
+
+    let canvas = document.getElementById("canvas");
+    let ctx = canvas.getContext("2d");
+
+    ctx.clearRect(0,0,400,300);
+
+    let points = [head, ...order];
+
+    let max = Math.max(...points);
+    let min = Math.min(...points);
+
+    let stepX = 380 / (points.length - 1 || 1);
+
+    ctx.beginPath();
+    ctx.strokeStyle = "#22c55e";
+    ctx.lineWidth = 2;
+
+    points.forEach((p,i)=>{
+
+        let x = i * stepX + 10;
+        let y = 280 - ((p - min) / (max - min || 1)) * 250;
+
+        if(i === 0) ctx.moveTo(x,y);
+        else ctx.lineTo(x,y);
+
+        ctx.fillStyle = "red";
+        ctx.fillRect(x-2,y-2,4,4);
+    });
+
+    ctx.stroke();
+}
+
+</script>
+
+</body>
+</html>
